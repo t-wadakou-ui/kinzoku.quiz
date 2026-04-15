@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>キラキラ！身近な金属クイズ</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kosugi+Maru&display=swap');
+
+        :root {
+            --primary-color: #3498db;
+            --accent-color: #ffcc00;
+            --success-color: #2ecc71;
+            --error-color: #e74c3c;
+            --bg-color: #e0f7fa;
+            --text-color: #2c3e50;
+        }
+
+        body {
+            font-family: 'Kosugi Maru', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            transition: background-color 0.3s ease;
+        }
+
+        /* 背景の装飾アニメーション */
+        .bg-circle {
+            position: absolute;
+            background: rgba(255,255,255,0.4);
+            border-radius: 50%;
+            z-index: -1;
+            animation: float 12s infinite linear;
+        }
+        @keyframes float {
+            0% { transform: translateY(110vh) scale(0); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-10vh) scale(1.2); opacity: 0; }
+        }
+
+        #app-container {
+            background: rgba(255, 255, 255, 0.95);
+            width: 92%;
+            max-width: 480px;
+            padding: 2.5rem 1.5rem;
+            border-radius: 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            text-align: center;
+            border: 6px solid #fff;
+            position: relative;
+        }
+
+        .hidden { display: none !important; }
+
+        /* ボタンデザイン */
+        button {
+            font-family: 'Kosugi Maru', sans-serif;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .main-btn {
+            background: var(--accent-color);
+            color: #fff;
+            padding: 18px 50px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            box-shadow: 0 6px 0 #d4a017;
+            margin-top: 1.5rem;
+            font-weight: bold;
+        }
+        .main-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #d4a017; }
+
+        .choices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 1.5rem; }
+        
+        .choice-btn {
+            background: #fff;
+            padding: 22px 10px;
+            font-size: 1.1rem;
+            border-radius: 18px;
+            border: 3px solid #eee;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #eee;
+        }
+
+        /* 判定演出用のスタイル */
+        .correct-ans {
+            border-color: var(--success-color) !important;
+            background-color: #e8f5e9 !important;
+            box-shadow: 0 0 20px var(--success-color) !important;
+            transform: scale(1.05);
+            z-index: 2;
+        }
+
+        .is-correct {
+            animation: bounce 0.5s ease;
+            background-color: var(--success-color) !important;
+            color: white !important;
+            border-color: var(--success-color) !important;
+        }
+
+        .is-wrong {
+            animation: shake 0.4s ease;
+            background-color: var(--error-color) !important;
+            color: white !important;
+            border-color: var(--error-color) !important;
+        }
+
+        @keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+        .fade { opacity: 0.3; transform: scale(0.95); }
+
+        h1 { color: var(--primary-color); font-size: 2rem; margin: 10px 0; letter-spacing: 1px; }
+        .q-num { color: var(--primary-color); font-weight: bold; font-size: 1.1rem; margin-bottom: 5px; }
+        #q-text { font-size: 1.25rem; font-weight: bold; min-height: 4em; display: flex; align-items: center; justify-content: center; line-height: 1.4; padding: 0 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="start-screen">
+            <div style="font-size: 5.5rem; margin-bottom: 10px;">🧪</div>
+            <h1>身近な金属クイズ</h1>
+            <p style="color: #666;">科学と人間生活</p>
+            <button class="main-btn" onclick="startQuiz()">スタート！</button>
+        </div>
+
+        <div id="quiz-screen" class="hidden">
+            <div class="q-num" id="q-idx">Q 1 / 10</div>
+            <div style="font-size: 3.5rem; margin: 10px 0;" id="q-icon">🪙</div>
+            <div id="q-text">問題文</div>
+            <div id="choices-container" class="choices-grid"></div>
+        </div>
+
+        <div id="result-screen" class="hidden">
+            <div id="res-icon" style="font-size: 5.5rem;">🏆</div>
+            <h1>結果発表</h1>
+            <div style="font-size: 3.5rem; font-weight: bold; color: var(--accent-color); margin: 10px 0;" id="final-score">0 / 10</div>
+            <p id="res-msg" style="font-weight: bold; font-size: 1.1rem; margin-bottom: 20px;"></p>
+            <button class="main-btn" onclick="location.reload()">もう一度！</button>
+        </div>
+    </div>
+
+    <script>
+        const quizData = [
+            { q: "1円玉の主成分は何？", a: ["アルミニウム", "銀", "ニッケル", "亜鉛"], c: 0, i: "🪙" },
+            { q: "電気配線によく使われる赤い金属は？", a: ["鉄", "金", "銅", "プラチナ"], c: 2, i: "🔌" },
+            { q: "昔の体温計に入っていた液体状の金属は？", a: ["鉛", "水銀", "セシウム", "ガリウム"], c: 1, i: "🌡️" },
+            { q: "飛行機に使われるほど軽い金属は？", a: ["マグネシウム", "チタン", "アルミニウム", "スズ"], c: 2, i: "✈️" },
+            { q: "ステンレスの仲間で錆びにくいのは？", a: ["クロム・ニッケル", "銅・亜鉛", "鉛・スズ", "金・銀"], c: 0, i: "🍴" },
+            { q: "骨の主成分として知られる金属は？", a: ["ナトリウム", "カリウム", "カルシウム", "バリウム"], c: 2, i: "🦴" },
+            { q: "スマホのバッテリーに使われているのは？", a: ["リチウム", "ナトリウム", "マグネシウム", "アルミニウム"], c: 0, i: "🔋" },
+            { q: "10円玉の色が変化するのは何の酸化？", a: ["鉄", "銅", "亜鉛", "スズ"], c: 1, i: "🥉" },
+            { q: "メダルや宝飾品に使われ、非常に安定していて腐食しない、最も高価なイメージがある金属は？", a: ["銀", "銅", "金", "アルミニウム"], c: 2, i: "👑" },
+            { q: "トタン（鉄板の表面）にメッキされているのは？", a: ["スズ", "亜鉛", "銅", "ニッケル"], c: 1, i: "🏠" }
+        ];
+
+        let idx = 0;
+        let score = 0;
+
+        // Web Audio APIによるサウンド生成
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            } else {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+            }
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function startQuiz() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            showQ();
+        }
+
+        function showQ() {
+            const data = quizData[idx];
+            document.getElementById('q-idx').innerText = `Q ${idx + 1} / 10`;
+            document.getElementById('q-icon').innerText = data.i;
+            document.getElementById('q-text').innerText = data.q;
+            
+            const container = document.getElementById('choices-container');
+            container.innerHTML = '';
+            data.a.forEach((txt, i) => {
+                const b = document.createElement('button');
+                b.innerText = txt;
+                b.className = 'choice-btn';
+                b.onclick = () => check(i, b);
+                container.appendChild(b);
+            });
+        }
+
+        function check(choice, btn) {
+            const correctIdx = quizData[idx].c;
+            const isCorrect = (choice === correctIdx);
+            const allBtns = document.querySelectorAll('.choice-btn');
+
+            playSound(isCorrect ? 'correct' : 'wrong');
+
+            // 画面の視覚的フィードバック
+            document.body.style.backgroundColor = isCorrect ? '#c8e6c9' : '#ffcdd2';
+            setTimeout(() => document.body.style.backgroundColor = 'var(--bg-color)', 400);
+
+            allBtns.forEach((b, i) => {
+                b.disabled = true;
+                if (i === correctIdx) {
+                    b.classList.add('correct-ans'); // 常に正解の選択肢を表示
+                }
+                if (i === choice) {
+                    b.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+                } else {
+                    b.classList.add('fade');
+                }
+            });
+
+            if (isCorrect) score++;
+
+            setTimeout(() => {
+                idx++;
+                if (idx < quizData.length) showQ(); else showResult();
+            }, 1600);
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-score').innerText = `${score} / 10`;
+            
+            let msg = "";
+            let icon = "🏆";
+            if(score === 10) { msg = "パーフェクト！君は金属博士だね！"; icon="👑"; }
+            else if(score >= 7) { msg = "素晴らしい！科学の成績アップ間違いなし！"; icon="✨"; }
+            else if(score >= 4) { msg = "いい感じ！復習すればもっと伸びるよ。"; icon="👍"; }
+            else { msg = "教科書をもう一度チェックしてみよう！"; icon="📖"; }
+            
+            document.getElementById('res-msg').innerText = msg;
+            document.getElementById('res-icon').innerText = icon;
+        }
+
+        // 背景の泡を生成
+        for(let i=0; i<12; i++) {
+            const c = document.createElement('div');
+            c.className = 'bg-circle';
+            c.style.left = Math.random() * 100 + 'vw';
+            c.style.width = c.style.height = Math.random() * 60 + 20 + 'px';
+            c.style.animationDelay = Math.random() * 8 + 's';
+            document.body.appendChild(c);
+        }
+    </script>
+</body>
+</html>
